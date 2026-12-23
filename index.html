@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="My 2027"><title>My 2027</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#2b1d1a;--mute:#7c6f69;--line:#ddd6cd;--blue:#bcd0e2}
+@media(prefers-color-scheme:dark){:root{--bg:#1d1614;--card:#29201d;--ink:#f3eee8;--mute:#b3a69f;--line:#43362f;--blue:#48647e}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+h1,h2,b.n{font-family:Didot,"Bodoni 72",Georgia,serif;font-weight:400}h1{font-size:44px;margin:12px 0}h2{font-size:23px;margin:0 0 10px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;border-bottom:1px solid var(--line)}
+main{max-width:900px;margin:auto;padding:16px}section{background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:9px 12px;max-width:100%}
+button.on{background:var(--blue)}textarea{width:100%;min-height:180px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.row>.grow{flex:1;min-width:140px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}.stats section{margin:0}b.n{font-size:36px;display:block}small{color:var(--mute)}
+.dots{display:grid;grid-template-columns:repeat(auto-fill,minmax(36px,1fr));gap:5px}.dots button{padding:8px 0;font-size:13px}
+progress{width:100%;height:10px;accent-color:#6e8cab}.bars{display:flex;gap:6px;align-items:flex-end;height:110px}.bars div{flex:1;text-align:center;font-size:11px}.bars i{display:block;background:var(--blue);border-radius:5px}
+.done{text-decoration:line-through;color:var(--mute)}
+</style></head><body><nav id="nav"></nav><main id="app"></main>
+<script>
+const KEY='my2027',blank={goals:[],habits:['Drink water','Move my body','Read','Study'].map(n=>({n,d:{}})),days:{},tasks:[],money:[],budget:0,list:[],notes:''};
+let S=blank;try{S=Object.assign({},blank,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),today=()=>iso(new Date());
+const add=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return iso(d)};
+let tab='Home',day=today(),month=today().slice(0,7)<'2027'?'2027-01':today().slice(0,7);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){document.title='Not saved'}};
+const $=id=>document.getElementById(id),val=id=>$(id).value.trim();
+function streak(h){let d=today(),n=0;if(!h.d[d])d=add(d,-1);while(h.d[d]){n++;d=add(d,-1)}return n}
+const card=(t,b)=>`<section><h2>${t}</h2>${b}</section>`,stat=(n,l)=>`<section><b class="n">${n}</b><small>${l}</small></section>`;
+const btn=(label,a,on)=>`<button class="${on?'on':''}" onclick="${a}">${label}</button>`;
+const taskList=f=>S.tasks.map((t,i)=>f(t)?`<div class="row">${btn(t.done?'✓':'○',`S.tasks[${i}].done^=1;go()`,t.done)}<span class="grow ${t.done?'done':''}">${esc(t.t)} <small>${t.date}</small></span>${btn('✕',`S.tasks.splice(${i},1);go()`)}</div>`:'').join('')||'<small>Nothing here yet. Add a task in Plan.</small>';
+const V={
+Home(){const t=today(),done=S.habits.filter(h=>h.d[t]).length,g=S.goals.length?Math.round(S.goals.reduce((a,x)=>a+x.p,0)/S.goals.length):0;
+let bars='';for(let i=6;i>=0;i--){const d=add(t,-i),c=S.habits.filter(h=>h.d[d]).length;bars+=`<div><i style="height:${c/(S.habits.length||1)*85}px"></i>${d.slice(8)}</div>`}
+return `<h1>Hi, Pearl</h1><div class="stats">${stat(done+'/'+S.habits.length,'habits today')}${stat(Math.max(0,...S.habits.map(streak)),'best current streak')}${stat(g+'%','goal progress')}${stat(Object.values(S.days).filter(x=>x.text).length,'journal entries')}</div>`
++card('Today’s habits',`<div class="row">${S.habits.map((h,i)=>btn(esc(h.n),`tick(${i},'${t}')`,h.d[t])).join('')}</div>`)+card('Last 7 days',`<div class="bars">${bars}</div>`)+card('To do',taskList(x=>x.date<=t&&!x.done))},
+Goals(){return `<h1>Life goals</h1>`+card('New goal',`<div class="row"><input id="g" class="grow" placeholder="My goal"><input id="gd" type="date" value="2027-12-31">${btn('Add goal',"val('g')&&(S.goals.push({n:val('g'),by:val('gd'),p:0}),go())")}</div>`)
++S.goals.map((x,i)=>card(esc(x.n),`<progress max="100" value="${x.p}"></progress><div class="row"><span class="grow">${x.p}% <small>by ${x.by}</small></span>${btn('−10',`S.goals[${i}].p=Math.max(0,${x.p}-10);go()`)}${btn('+10',`S.goals[${i}].p=Math.min(100,${x.p}+10);go()`)}${btn('Remove',`S.goals.splice(${i},1);go()`)}</div>`)).join('')},
+Habits(){const[y,m]=month.split('-'),n=new Date(y,m,0).getDate();
+return `<h1>Habits</h1><div class="row"><input type="month" value="${month}" onchange="month=this.value||month;go()"></div>`
++S.habits.map((h,i)=>{let b='',c=0;for(let d=1;d<=n;d++){const k=month+'-'+String(d).padStart(2,'0');if(h.d[k])c++;b+=btn(d,`tick(${i},'${k}')`,h.d[k])}return card(esc(h.n),`<div class="dots">${b}</div><div class="row"><small class="grow">${c}/${n} days, ${Math.round(c/n*100)}%. Current streak ${streak(h)}.</small>${btn('Remove habit',`S.habits.splice(${i},1);go()`)}</div>`)}).join('')
++card('New habit',`<div class="row"><input id="h" class="grow" placeholder="Habit name">${btn('Add habit',"val('h')&&(S.habits.push({n:val('h'),d:{}}),go())")}</div>`)},
+Journal(){const e=S.days[day]||{};let bars='';for(let i=6;i>=0;i--){const d=add(day,-i),s=+(S.days[d]||{}).sleep||0;bars+=`<div>${s||''}<i style="height:${Math.min(s,12)*7}px"></i>${d.slice(8)}</div>`}
+return `<h1>Dear diary</h1><div class="row"><input type="date" value="${day}" onchange="day=this.value||day;go()"></div>`
++card('My day',`<textarea placeholder="Tell me everything" oninput="set('text',this.value)">${esc(e.text)}</textarea><div class="row">Mood ${['Great','Good','Okay','Low'].map(x=>btn(x,`set('mood','${x}');go()`,e.mood==x)).join('')}</div>`)
++card('Health',`<div class="row">Sleep hours <input type="number" min="0" max="24" value="${esc(e.sleep)}" onchange="set('sleep',this.value);go()"></div><div class="row">Water glasses ${btn('−',`set('water',${Math.max(0,(e.water||0)-1)});go()`)}<b>${e.water||0}</b>${btn('+',`set('water',${(e.water||0)+1});go()`)}</div><div class="row">Movement minutes <input type="number" min="0" value="${esc(e.move)}" onchange="set('move',this.value)"></div>`)+card('Sleep this week',`<div class="bars">${bars}</div>`)},
+Plan(){return `<h1>Plan</h1>`+card('New task or event',`<div class="row"><input id="t" class="grow" placeholder="What’s happening"><input id="td" type="date" value="${today()}">${btn('Add',"val('t')&&val('td')&&(S.tasks.push({t:val('t'),date:val('td')}),S.tasks.sort((a,b)=>a.date.localeCompare(b.date)),go())")}</div>`)+card('Next 7 days and overdue',taskList(x=>x.date<=add(today(),6)&&(x.date>=today()||!x.done)))+card('Later',taskList(x=>x.date>add(today(),6)))},
+Money(){const list=S.money.filter(x=>x.date.startsWith(month)),sum=s=>list.filter(x=>x.a*s>0).reduce((a,x)=>a+Math.abs(x.a),0),out=sum(-1);
+return `<h1>Money</h1><div class="row"><input type="month" value="${month}" onchange="month=this.value||month;go()"></div><div class="stats">${stat('₹'+sum(1),'money in')}${stat('₹'+out,'spent')}${stat('₹'+(S.budget-out),'left in budget')}</div>`
++card('Add',`<div class="row">Monthly budget ₹<input type="number" value="${S.budget}" onchange="S.budget=+this.value;go()"></div><div class="row"><input id="mn" class="grow" placeholder="What for"><input id="ma" type="number" min="0" placeholder="Amount">${btn('Spent','cash(-1)')}${btn('Received','cash(1)')}</div>`)
++card('This month',S.money.map((x,i)=>x.date.startsWith(month)?`<div class="row"><span class="grow">${esc(x.n)} <small>${x.date}</small></span>${x.a>0?'+':'−'}₹${Math.abs(x.a)}${btn('✕',`S.money.splice(${i},1);go()`)}</div>`:'').join('')||'<small>No entries yet.</small>')},
+Life(){return `<h1>Life</h1>`+card('Bucket list',`<div class="row"><input id="b" class="grow" placeholder="Someday I will">${btn('Add',"val('b')&&(S.list.push({t:val('b')}),go())")}</div>`+S.list.map((x,i)=>`<div class="row">${btn(x.done?'✓':'○',`S.list[${i}].done^=1;go()`,x.done)}<span class="grow">${esc(x.t)}</span>${btn('✕',`S.list.splice(${i},1);go()`)}</div>`).join(''))
++card('Notes',`<textarea placeholder="Books, meals, travel, anything" oninput="S.notes=this.value;save()">${esc(S.notes)}</textarea>`)
++card('Backup',`<div class="row">${btn('Save a backup','backup()')}<label>Restore <input type="file" accept=".json" onchange="restore(this.files[0])"></label></div>`)}};
+function set(k,v){(S.days[day]??={})[k]=v;save()}
+function tick(i,d){const h=S.habits[i];h.d[d]?delete h.d[d]:h.d[d]=1;go()}
+function cash(s){const a=+val('ma');if(a>0){S.money.push({n:val('mn')||'Entry',a:a*s,date:month==today().slice(0,7)?today():month+'-01'});go()}}
+function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='my2027-backup.json';a.click()}
+async function restore(f){try{const d=JSON.parse(await f.text());if(!d.habits)throw 0;S=Object.assign({},blank,d);go()}catch(e){document.title='Backup not readable'}}
+function go(){save();$('nav').innerHTML=Object.keys(V).map(k=>btn(k,`tab='${k}';go()`,k==tab)).join('');$('app').innerHTML=V[tab]()}
+go();
+</script></body></html>
